@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Регистрация</h2>
+{% if not registration_enabled %}<p>Регистрация отключена.</p>{% endif %}
+<form method="post">
+  <input name="username" required placeholder="Логин">
+  <input name="password" type="password" required placeholder="Пароль">
+  <button>Зарегистрироваться</button>
+</form>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="feed-tabs">
+  <a class="{{ 'active' if feed_type == 'newest' else '' }}" href="{{ url_for('feed_newest') }}">Новые</a>
+  <a class="{{ 'active' if feed_type == 'trending' else '' }}" href="{{ url_for('feed_trending') }}">В тренде</a>
+</div>
+
+{% if current_user %}
+<button type="button" id="open-compose" class="fab">+</button>
+<div id="compose-modal" class="modal hidden" aria-hidden="true">
+  <div class="modal-card">
+    <h3>Создать пост</h3>
+    <form id="compose-form" method="post" action="{{ url_for('create_post') }}" enctype="multipart/form-data">
+      <textarea id="compose-content" name="content" maxlength="{{ max_post_content_length }}" required></textarea>
+      <div class="meta-row">
+        <small id="compose-counter">0 / {{ max_post_content_length }}</small>
+        <button type="button" id="compose-add-emoji" aria-expanded="false">Эмодзи</button>
+      </div>
+      <div class="compose-tools">
+        <button type="button" id="add-url-image">Добавить URL-картинку</button>
+        <button type="button" id="add-file-image">Добавить файл</button>
+        <button type="button" id="add-draw-image">Нарисовать 8x8</button>
+      </div>
+      <div id="compose-gallery-list"></div>
+      <div id="compose-hidden-inputs"></div>
+      <div class="modal-actions">
+        <button type="submit">Опубликовать</button>
+        <button type="button" id="close-compose">Отмена</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% else %}
+<p>Войдите, чтобы публиковать посты и ставить лайки.</p>
+{% endif %}
+
+{% for post in posts %}
+<article class="post" data-post-id="{{ post['id'] }}">
+  <header>
+    {% if post['author_state'] == 'deleted' %}
+      <strong>пользователь удален</strong>
+    {% elif post['author_state'] == 'archived' %}
+      <strong>пользователь удален</strong>
+    {% else %}
+      {% if post['author_has_avatar'] %}
+        <img class="post-avatar avatar-round" src="{{ url_for('user_avatar', user_id=post['author_id']) }}" width="28" height="28" alt="аватар автора">
+      {% else %}
+        <div class="post-avatar avatar-placeholder avatar-round"></div>
+      {% endif %}
+      <strong>{{ post['author_username'] or post['author_name_snapshot'] or 'unknown user' }}</strong>
+      {% if post['author_has_avatar'] %}
+        
+      {% endif %}
+    {% endif %}
+  </header>
+  <p>{{ post['content'] }}</p>
+  {% if post['author_state'] == 'active' and post['gallery'] %}
+    <div class="gallery gallery-{{ post['gallery']|length }}">
+      {% for item in post['gallery'] %}
+        {% if item['has_blob'] %}
+          <img src="{{ url_for('post_image', post_id=post['id'], slot=item['position']) }}" alt="картинка поста" class="gallery-image lightbox-pixel">
+        {% else %}
+          <img src="{{ item['image_url'] }}" referrerpolicy="no-referrer" alt="картинка поста" class="gallery-image">
+        {% endif %}
+      {% endfor %}
+    </div>
+  {% endif %}
+  <small>{{ post['created_at'] }} {% if post['trending_score'] is not none %}рейтинг: {{ post['trending_score'] }}{% endif %}</small>
+  <div class="post-actions">
+    {% if current_user %}
+      <div class="post-action-icons">
+        <form class="like-form" method="post" action="{{ url_for('like_post', post_id=post['id']) }}">
+          <button
+            class="action-btn like-icon {{ 'is-active' if post['liked_by_current_user'] else '' }}"
+            aria-label="{{ 'Убрать лайк' if post['liked_by_current_user'] else 'Поставить лайк' }}"
+            title="Лайк"
+          >❤️</button>
+          <span class="like-count">{{ post['likes'] }}</span>
+        </form>
+        <button type="button" class="action-btn" data-action="comment" title="Комментарий" aria-expanded="false">💬</button>
+      </div>
+      <div class="post-comments hidden">
+        <div class="comments-list">
+          {% if post['comments'] %}
+            {% for comment in post['comments'] %}
+              <div class="comment-item">
+                <strong>@{{ comment['author_username'] }}</strong> {{ comment['content'] }}
+              </div>
+            {% endfor %}
+          {% else %}
+            <div class="comment-item muted">Комментариев пока нет.</div>
+          {% endif %}
+        </div>
+        <form method="post" action="{{ url_for('comment_post', post_id=post['id']) }}" class="comment-form">
+          <input type="text" name="content" maxlength="280" placeholder="Напишите комментарий..." required>
+          <button type="submit">Отправить</button>
+        </form>
+      </div>
+    {% else %}
+      <div class="post-action-icons">
+        <span class="action-btn disabled">❤️</span>
+        <span class="action-btn disabled">💬</span>
+        <span class="like-count">{{ post['likes'] }}</span>
+      </div>
+    {% endif %}
+    {% if current_user and (current_user['role'] in ['admin', 'master'] or current_user['id'] == post['author_id']) %}
+      <form method="post" action="{{ url_for('delete_post', post_id=post['id']) }}" data-confirm="Удалить пост?">
+        <button>Удалить</button>
+      </form>
+    {% endif %}
+  </div>
+</article>
+{% endfor %}
+{% endblock %}

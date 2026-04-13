@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Админка</h2>
+{% if can_manage_master_controls %}
+<form method="post" action="{{ url_for('toggle_registration') }}">
+  <input type="hidden" name="action" value="{{ 'off' if registration_enabled else 'on' }}">
+  <button>{{ 'Отключить' if registration_enabled else 'Включить' }} регистрацию</button>
+</form>
+<form method="post" action="{{ url_for('create_user') }}">
+  <input name="username" required>
+  <input name="password" required type="password">
+  <select name="role">
+    <option value="user">user</option>
+    <option value="admin">admin</option>
+  </select>
+  <button>Создать пользователя</button>
+</form>
+{% endif %}
+<table>
+  <tr><th>Логин</th><th>Роль</th><th>Статус</th><th>Действия</th></tr>
+  {% for user in users %}
+  <tr>
+    <td>{{ user['username'] }}</td>
+    <td>{{ user['role'] }}</td>
+    <td>{{ user['status'] }}</td>
+    <td>
+      {% set can_manage = current_user and (current_user['role'] == 'master' and user['role'] != 'master' and user['id'] != current_user['id'] or current_user['role'] == 'admin' and user['role'] == 'user' and user['id'] != current_user['id']) %}
+      {% if can_manage and user['status'] == 'active' %}
+        <form method="post" action="{{ url_for('archive_user', user_id=user['id']) }}" data-confirm="Архивировать пользователя?"><button>В архив</button></form>
+      {% elif can_manage and user['status'] == 'archived' %}
+        <form method="post" action="{{ url_for('restore_user', user_id=user['id']) }}" data-confirm="Восстановить пользователя?"><button>Восстановить</button></form>
+      {% endif %}
+      {% if current_user and current_user['role'] == 'master' and user['role'] != 'master' and user['id'] != current_user['id'] %}
+        <form method="post" action="{{ url_for('delete_user', user_id=user['id']) }}" data-confirm="Удалить пользователя навсегда?"><button>Удалить</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
