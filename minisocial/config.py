@@ -50,5 +50,9 @@ def build_flask_config() -> dict:
 def validate_production_requirements(app_config: dict) -> None:
     if not IS_PRODUCTION:
         return
-    if not app_config.get("MASTER_ADMIN_USERNAME") or not app_config.get("MASTER_ADMIN_PASSWORD"):
+    master_username = app_config.get("MASTER_ADMIN_USERNAME")
+    master_password = app_config.get("MASTER_ADMIN_PASSWORD")
+    if not master_username or not master_password:
         raise RuntimeError("MASTER_ADMIN_USERNAME and MASTER_ADMIN_PASSWORD are required in production")
+    if master_username == DEFAULT_MASTER_USERNAME or master_password == DEFAULT_MASTER_PASSWORD:
+        raise RuntimeError("Default master credentials are forbidden in production")

@@ -29,6 +29,13 @@ def create_app() -> Flask:
                 from seed_demo import run_demo_seed
 
                 run_demo_seed(auto=True)
-            except Exception:
-                pass
+            except ModuleNotFoundError as exc:
+                if exc.name == "seed_demo":
+                    app.logger.warning("Demo seed module not found, skipping auto seeding.")
+                else:
+                    app.logger.exception("Failed during application initialization.")
+                    raise
+            except Exception as exc:
+                app.logger.exception("Failed during application initialization (demo seed).")
+                raise RuntimeError("Application initialization failed: demo seed step.") from exc
     return app

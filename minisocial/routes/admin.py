@@ -1,4 +1,5 @@
 import re
+import sqlite3
 
 from flask import flash, redirect, render_template, request, session, url_for
 from werkzeug.security import generate_password_hash
@@ -46,6 +47,9 @@ def register_routes(app):
     @master_required
     def toggle_registration():
         action = request.form.get("action")
+        if action not in {"on", "off"}:
+            flash("Некорректное значение переключателя регистрации.", "error")
+            return redirect(url_for("admin"))
         value = "1" if action == "on" else "0"
         with get_db_connection() as db:
             db.execute(
@@ -67,12 +71,16 @@ def register_routes(app):
         if role not in {"user", "admin"} or not re.match(USERNAME_PATTERN, username) or len(password) < 8:
             flash("Неверные данные пользователя.", "error")
             return redirect(url_for("admin"))
-        with get_db_connection() as db:
-            db.execute(
-                "INSERT INTO users (username, password_hash, role, status) VALUES (?, ?, ?, 'active')",
-                (username, generate_password_hash(password), role),
-            )
-            db.commit()
+        try:
+            with get_db_connection() as db:
+                db.execute(
+                    "INSERT INTO users (username, password_hash, role, status) VALUES (?, ?, ?, 'active')",
+                    (username, generate_password_hash(password), role),
+                )
+                db.commit()
+        except sqlite3.IntegrityError:
+            flash("Пользователь с таким логином уже существует.", "error")
+            return redirect(url_for("admin"))
         return redirect(url_for("admin"))
 
     @app.post("/admin/users/<int:user_id>/archive")
